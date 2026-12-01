@@ -9,7 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>Xuntanza</AssemblyName>
     <RootNamespace>Xuntanza</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>

@@ -35,7 +35,8 @@ namespace Xuntanza
 
         public MainWindow()
         {
-            Title = "Xuntanza – junta sonidos en tu micro";
+            var ver = typeof(MainWindow).Assembly.GetName().Version;
+            Title = $"Xuntanza {ver.Major}.{ver.Minor}.{ver.Build} – junta sonidos en tu micro";
             Width = 1180; Height = 720; MinWidth = 820; MinHeight = 480;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Theme.Bg; Foreground = Brushes.White;

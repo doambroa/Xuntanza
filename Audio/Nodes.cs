@@ -36,6 +36,7 @@ namespace Xuntanza.Audio
                 for (int i = 0; i < n; i++)
                 {
                     float v = s[i] * g;
+                    if (float.IsNaN(v) || float.IsInfinity(v)) v = 0f;
                     s[i] = v;
                     float a = v < 0 ? -v : v;
                     if (a > peak) peak = a;
@@ -171,13 +172,16 @@ namespace Xuntanza.Audio
 
         public int Read(float[] buffer, int offset, int count)
         {
-            Array.Clear(buffer, offset, count);
+            // OJO: no usar Array.Clear. NAudio nos pasa un byte[] disfrazado de float[] (WaveBuffer),
+            // y Array.Clear solo borraría count BYTES: el resto acumulaba audio viejo → ruido a tope.
+            for (int i = offset; i < offset + count; i++) buffer[i] = 0f;
             foreach (var rb in _ins) rb.ReadAdd(buffer, offset, count);
             float g = Muted ? 0f : Gain;
             float peak = 0;
             for (int i = offset; i < offset + count; i++)
             {
                 float v = buffer[i] * g;
+                if (float.IsNaN(v) || float.IsInfinity(v)) v = 0f;
                 // Limitador suave: por encima de 0,9 comprime en vez de distorsionar a lo bruto
                 float a = v < 0 ? -v : v;
                 if (a > 0.9f)

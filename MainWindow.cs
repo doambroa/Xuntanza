@@ -125,6 +125,11 @@ namespace Xuntanza
             });
             DockPanel.SetDock(head, Dock.Top);
             sideGrid.Children.Add(head);
+            var foot = Theme.Flat(new TextBlock { Text = "Desinstalar Xuntanza…", Foreground = Theme.Faint, FontSize = 12 }, 8);
+            foot.Margin = new Thickness(10, 4, 10, 10);
+            foot.Click += (s, e) => Open2(Installer.IsInstalled ? Installer.InstalledExe : Installer.CurrentExe, "--uninstall");
+            DockPanel.SetDock(foot, Dock.Bottom);
+            sideGrid.Children.Add(foot);
             var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _sidebar, Padding = new Thickness(10, 0, 10, 12) };
             sideGrid.Children.Add(sv);
             side.Child = sideGrid;
@@ -501,8 +506,11 @@ namespace Xuntanza
             menu.Opening += (s, e) => auto.Checked = Installer.StartWithWindows;
             auto.Click += (s, e) => { try { Installer.StartWithWindows = auto.Checked; } catch { } };
             menu.Items.Add(auto);
-            if (Installer.IsInstalled)
-                menu.Items.Add("Desinstalar…", null, (s, e) => Open2(Installer.InstalledExe, "--uninstall"));
+            menu.Items.Add("Desinstalar…", null, (s, e) =>
+            {
+                // Cerramos esta instancia y abrimos el asistente de desinstalación
+                Open2(Installer.IsInstalled ? Installer.InstalledExe : Installer.CurrentExe, "--uninstall");
+            });
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             menu.Items.Add("Salir (deja de mezclar)", null, (s, e) => Quit());
             _tray.ContextMenuStrip = menu;

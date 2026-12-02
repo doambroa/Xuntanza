@@ -77,12 +77,12 @@ namespace Xuntanza
             if (removeSettings) { try { Directory.Delete(Audio.GraphData.Folder, true); } catch { } }
 
             // El exe no se puede borrar a sí mismo mientras corre: se borra la carpeta al salir
-            if (Directory.Exists(InstallDir))
-            {
-                Process.Start(new ProcessStartInfo("cmd.exe",
-                    $"/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{InstallDir}\"")
-                { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
-            }
+            var cmd = "/c ping 127.0.0.1 -n 3 > nul";
+            if (Directory.Exists(InstallDir)) cmd += $" & rmdir /s /q \"{InstallDir}\"";
+            // Copia suelta (sin instalar): se borra también el propio exe
+            if (!RunningInstalled && File.Exists(CurrentExe)) cmd += $" & del /f /q \"{CurrentExe}\"";
+            Process.Start(new ProcessStartInfo("cmd.exe", cmd)
+            { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
         }
 
         private static void CreateShortcut(string lnk, string target)
@@ -152,7 +152,7 @@ namespace Xuntanza
         {
             var w = Shell("Desinstalar Xuntanza", out var b);
             b.Children.Add(H("Desinstalar Xuntanza"));
-            b.Children.Add(P("Se quitará la app, sus accesos directos y el arranque con Windows. VB-CABLE no se toca (es un driver aparte; si quieres quitarlo, se desinstala desde su propio instalador)."));
+            b.Children.Add(P((Installer.IsInstalled ? "" : "Esta copia no está instalada; se borrará el propio Xuntanza.exe. ") + "Se quitará la app, sus accesos directos y el arranque con Windows. VB-CABLE no se toca (es un driver aparte; si quieres quitarlo, se desinstala desde su propio instalador)."));
             var cCfg = C("Borrar también mis cables y ajustes guardados", false);
             b.Children.Add(cCfg);
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };

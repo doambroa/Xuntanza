@@ -11,6 +11,31 @@ namespace Xuntanza
         private const string MutexName = "Xuntanza_SingleInstance_v1";
         private const string ShowEventName = "Xuntanza_Show_v1";
 
+        /// <summary>Evita un bucle de relanzamientos si por lo que sea el padre nunca es el Explorador.</summary>
+        private static bool RelaunchedRecently()
+        {
+            var f = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "xuntanza_relaunch.txt");
+            try
+            {
+                if (System.IO.File.Exists(f) && (DateTime.UtcNow - System.IO.File.GetLastWriteTimeUtc(f)).TotalSeconds < 20)
+                    return true;
+                System.IO.File.WriteAllText(f, DateTime.UtcNow.ToString("o"));
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool ParentIsNotExplorer()
+        {
+            try
+            {
+                var parent = Audio.ProcessTools.ParentName(Environment.ProcessId);
+                return parent != null && !parent.Equals("explorer", StringComparison.OrdinalIgnoreCase)
+                       && !parent.Equals("Xuntanza", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
         [STAThread]
         public static void Main(string[] args)
         {
@@ -67,9 +92,19 @@ namespace Xuntanza
                 {
                     mutex.ReleaseMutex();
                     mutex.Dispose();
-                    Process.Start(new ProcessStartInfo(Installer.InstalledExe) { UseShellExecute = true });
+                    Audio.ProcessTools.LaunchDetached(Installer.InstalledExe);
                     return;
                 }
+            }
+
+            if (ParentIsNotExplorer() && !RelaunchedRecently())
+            {
+                // Nos abrió otra app (p.ej. Chrome al descargar). Si seguimos colgando de ella, al capturar
+                // esa app nos capturaríamos a nosotros mismos → bucle. Nos relanzamos desde el Explorador.
+                mutex.ReleaseMutex();
+                mutex.Dispose();
+                Audio.ProcessTools.LaunchDetached(Installer.CurrentExe);
+                return;
             }
 
             bool tray = args.Contains("--tray", StringComparer.OrdinalIgnoreCase);

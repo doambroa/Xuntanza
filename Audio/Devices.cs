@@ -135,21 +135,67 @@ namespace Xuntanza.Audio
             return list;
         }
 
-        /// <summary>Procesos "raíz" de una app (los hijos se capturan con ellos).</summary>
+        /// <summary>
+        /// Procesos de una app a capturar (cada uno con sus hijos). Nunca devuelve un proceso del que
+        /// cuelgue Xuntanza: si lo abriste desde Chrome, capturar "Chrome y sus hijos" incluiría nuestra
+        /// propia salida y se formaría un bucle infinito. En ese caso se baja a sus hijos.
+        /// </summary>
         public static HashSet<int> RootProcessesOf(string exe)
         {
             var all = Snapshot();
             var byPid = all.GroupBy(p => p.Pid).ToDictionary(g => g.Key, g => g.First());
+            var children = all.GroupBy(p => p.Parent).ToDictionary(g => g.Key, g => g.Select(x => x.Pid).ToList());
             int me = Environment.ProcessId;
+
+            // Mis antepasados
+            var myAncestors = new HashSet<int>();
+            int cur = me;
+            for (int i = 0; i < 64 && byPid.TryGetValue(cur, out var pe); i++)
+            {
+                if (pe.Parent == 0 || pe.Parent == cur || !myAncestors.Add(pe.Parent)) break;
+                cur = pe.Parent;
+            }
+
+            bool Is(int pid) => byPid.TryGetValue(pid, out var e) && string.Equals(e.Exe, exe, StringComparison.OrdinalIgnoreCase);
             var res = new HashSet<int>();
+            void Add(int pid, int depth)
+            {
+                if (pid == me || depth > 16) return;
+                if (!myAncestors.Contains(pid)) { res.Add(pid); return; }
+                if (children.TryGetValue(pid, out var kids))
+                    foreach (var k in kids) if (Is(k)) Add(k, depth + 1);
+            }
             foreach (var p in all)
             {
-                if (p.Pid == me || !string.Equals(p.Exe, exe, StringComparison.OrdinalIgnoreCase)) continue;
-                if (byPid.TryGetValue(p.Parent, out var parent) && string.Equals(parent.Exe, exe, StringComparison.OrdinalIgnoreCase))
-                    continue; // su padre es la misma app → ya va incluido
-                res.Add(p.Pid);
+                if (!Is(p.Pid)) continue;
+                if (byPid.ContainsKey(p.Parent) && Is(p.Parent)) continue; // su padre es la misma app → va incluido
+                Add(p.Pid, 0);
             }
             return res;
+        }
+
+        public static string ParentName(int pid)
+        {
+            var all = Snapshot();
+            var me = all.FirstOrDefault(p => p.Pid == pid);
+            if (me.Pid == 0) return null;
+            var parent = all.FirstOrDefault(p => p.Pid == me.Parent);
+            return parent.Pid == 0 && me.Parent != 0 ? null : parent.Exe;
+        }
+
+        /// <summary>Lanza un exe "suelto" (hijo del Explorador, no nuestro), para no quedar dentro del árbol de nadie.</summary>
+        public static void LaunchDetached(string exe, string args = null)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(args))
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", "\"" + exe + "\"") { UseShellExecute = false });
+                    return;
+                }
+            }
+            catch { }
+            Process.Start(new ProcessStartInfo(exe, args ?? "") { UseShellExecute = true });
         }
 
         private static readonly HashSet<string> Ignore = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

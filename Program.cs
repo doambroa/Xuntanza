@@ -55,11 +55,24 @@ namespace Xuntanza
             var mutex = new Mutex(true, MutexName, out bool first);
             if (!first)
             {
-                if (!Installer.RunningInstalled && Installer.IsInstalled)
+                // ¿La que está abierta es otra copia u otra versión? Entonces la sustituimos por esta.
+                bool replaced = false;
+                var myVer = typeof(Program).Assembly.GetName().Version;
+                foreach (var p in Process.GetProcessesByName(Installer.AppName))
                 {
-                    // Abriste una versión nueva mientras la vieja sigue en la bandeja: cerramos la vieja para poder actualizarla
-                    foreach (var p in Process.GetProcessesByName(Installer.AppName))
-                        if (p.Id != Environment.ProcessId) { try { p.Kill(); p.WaitForExit(5000); } catch { } }
+                    if (p.Id == Environment.ProcessId) continue;
+                    string path = null; Version ver = null;
+                    try { path = p.MainModule?.FileName; } catch { }
+                    try { if (path != null) ver = Version.Parse(FileVersionInfo.GetVersionInfo(path).FileVersion ?? "0.0.0.0"); } catch { }
+                    bool samePath = path != null && string.Equals(System.IO.Path.GetFullPath(path), System.IO.Path.GetFullPath(Installer.CurrentExe), StringComparison.OrdinalIgnoreCase);
+                    bool sameVer = ver != null && ver == myVer;
+                    if (samePath && sameVer) continue;
+                    if (!samePath && sameVer && !Installer.RunningInstalled && Installer.IsInstalled
+                        && string.Equals(path, Installer.InstalledExe, StringComparison.OrdinalIgnoreCase)) continue; // ya está la instalada igual
+                    try { p.Kill(); p.WaitForExit(5000); replaced = true; } catch { }
+                }
+                if (replaced)
+                {
                     try { first = mutex.WaitOne(5000); } catch (AbandonedMutexException) { first = true; }
                 }
                 if (!first)
